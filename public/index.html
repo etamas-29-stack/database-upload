@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>database upload</title>
+</head>
+<body>
+<h1>database upload</h1>
+<p>Pick a file (3MB max). It gets stored in a MySQL database.</p>
+<input type="file" id="file">
+<button onclick="upload()">Upload</button>
+<p id="status"></p>
+<h2>Files</h2>
+<table border="1" cellpadding="4">
+<thead><tr><th>ID</th><th>Name</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
+<tbody id="list"></tbody>
+</table>
+<script>
+const status = document.getElementById('status');
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+async function load() {
+  const r = await fetch('/api/files');
+  const rows = await r.json();
+  if (!r.ok) { status.textContent = rows.error; return; }
+  document.getElementById('list').innerHTML = rows.map(f =>
+    `<tr><td>${f.id}</td><td>${esc(f.name)}</td><td>${f.size} B</td><td>${esc(f.created_at)}</td>
+     <td><a href="/api/files?id=${f.id}">download</a> <button onclick="del(${f.id})">delete</button></td></tr>`
+  ).join('');
+}
+function upload() {
+  const file = document.getElementById('file').files[0];
+  if (!file) { status.textContent = 'Pick a file first'; return; }
+  if (file.size > 3*1024*1024) { status.textContent = 'File too large (3MB max)'; return; }
+  status.textContent = 'Uploading...';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const data = reader.result.split(',')[1];
+    const r = await fetch('/api/files', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: file.name, type: file.type, data})
+    });
+    const j = await r.json();
+    status.textContent = r.ok ? 'Uploaded!' : 'Error: ' + j.error;
+    load();
+  };
+  reader.readAsDataURL(file);
+}
+async function del(id) {
+  await fetch('/api/files?id=' + id, {method: 'DELETE'});
+  load();
+}
+load();
+</script>
+</body>
+</html>
