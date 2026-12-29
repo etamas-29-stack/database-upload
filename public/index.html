@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The History Archive - catalogue of historical documents and artifacts</title>
+<meta name="description" content="A searchable catalogue of historical documents, artifacts, maps, and records, indexed by type, region, and era.">
+<meta name="robots" content="index, follow">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head rv">
+    <div class="orn">&#10086; &#10086; &#10086;</div>
+    <h1>The History Archive</h1>
+    <hr class="rule">
+    <p class="sub">A catalogue of documents and artifacts, indexed by type, region, and era.</p>
+    <p class="lead">Store historical files in one place and find them again fast. Every record is filed by what it is, where it is from, and when it belongs.</p>
+    <a class="btn" href="/archive">Browse the archive</a> <a class="btn ghost" href="/add">Add records</a>
+  </header>
+
+  <div class="stats rv">
+    <div class="stat"><b id="sRec">0</b><span>Records</span></div>
+    <div class="stat"><b id="sKind">0</b><span>Types in use</span></div>
+    <div class="stat"><b id="sReg">0</b><span>Regions covered</span></div>
+  </div>
+
+  <section class="panel rv">
+    <h2>How it works</h2>
+    <div class="cards">
+      <div class="card rv" style="--d:.05s"><h3>1. File it</h3><p>Upload one or many files and choose a type, era, and region.</p></div>
+      <div class="card rv" style="--d:.2s"><h3>2. Index it</h3><p>Records are sorted into a nested index, such as Type then Region.</p></div>
+      <div class="card rv" style="--d:.35s"><h3>3. Find it</h3><p>Search, filter, expand folders, and download anything later.</p></div>
+    </div>
+  </section>
+
+  <section class="panel rv">
+    <h2>Browse the index</h2>
+    <p class="mini" style="margin-top:0">By type</p><div class="pills" id="byKind"></div>
+    <p class="mini">By era</p><div class="pills" id="byEra"></div>
+    <p class="mini">By region</p><div class="pills" id="byRegion"></div>
+  </section>
+
+  <section class="panel rv">
+    <h2>Start filing</h2>
+    <p style="text-align:center">Have a letter, a map, or a photograph of an artifact? Add it in under a minute. Files can be up to 3MB each.</p>
+    <div class="center" style="margin-top:0"><a class="btn" href="/add">Add records</a></div>
+  </section>
+</main>
+<script src="/site.js"></script>
+<script>
+const mk=(k,l)=>l.map(v=>`<a class="pill" href="/archive?${k}=${encodeURIComponent(v)}">${v}</a>`).join('');
+$('byKind').innerHTML=mk('kind',KINDS);$('byEra').innerHTML=mk('era',ERAS);$('byRegion').innerHTML=mk('region',REGIONS);
+function countUp(id,to){const el=$(id),t0=performance.now();(function step(t){const p=Math.min((t-t0)/900,1);el.textContent=Math.round(to*p);if(p<1)requestAnimationFrame(step)})(t0)}
+fetch('/api/files').then(r=>r.json()).then(rows=>{
+  if(!Array.isArray(rows))return;
+  countUp('sRec',rows.length);
+  countUp('sKind',new Set(rows.map(r=>r.kind)).size);
+  countUp('sReg',new Set(rows.map(r=>r.region)).size);
+}).catch(()=>{});
+</script>
+</body>
+</html>
