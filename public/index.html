@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The History Archive - upload and store historical files</title>
-<meta name="description" content="The History Archive is a simple website for uploading, browsing, and downloading historical files sorted by era and region, stored in a MySQL database.">
+<title>The History Archive - index of historical documents and artifacts</title>
+<meta name="description" content="The History Archive is a searchable index of historical documents, artifacts, maps, and records, organized by type, region, and era and stored in a MySQL database.">
 <meta name="robots" content="index, follow">
 <meta property="og:title" content="The History Archive">
-<meta property="og:description" content="Upload and browse historical files by era and region.">
+<meta property="og:description" content="Search and browse historical documents and artifacts by type, region, and era.">
 <style>
   :root {
     --paper: #f3e8cf; --paper-2: #e8d8b0; --card: #faf2dc; --ink: #2a1c0d;
@@ -18,96 +18,77 @@
   html { background: var(--paper-2); }
   body {
     margin: 0; padding: 36px 16px 60px; color: var(--ink);
-    font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif; line-height: 1.6;
-    min-height: 100vh;
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif; line-height: 1.55; min-height: 100vh;
     background:
       radial-gradient(ellipse at center, rgba(243,232,207,0) 40%, rgba(120,84,30,.28) 100%),
-      repeating-linear-gradient(0deg, rgba(120,84,30,.035) 0 2px, rgba(0,0,0,0) 2px 5px),
-      var(--paper);
+      repeating-linear-gradient(0deg, rgba(120,84,30,.035) 0 2px, rgba(0,0,0,0) 2px 5px), var(--paper);
   }
-  .wrap { max-width: 860px; margin: 0 auto; }
-
-  header { text-align: center; margin-bottom: 30px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 28px; }
   .orn { color: var(--gold); letter-spacing: .6em; font-size: 18px; }
-  h1 {
-    margin: 6px 0; font-size: clamp(30px, 7vw, 46px); font-weight: normal;
-    letter-spacing: .08em; text-transform: uppercase;
-  }
+  h1 { margin: 6px 0; font-size: clamp(30px, 7vw, 46px); font-weight: normal; letter-spacing: .08em; text-transform: uppercase; }
   h1::first-letter { color: var(--accent); font-size: 1.25em; }
-  .rule { border: 0; height: 6px; margin: 10px auto; width: 75%;
-    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .rule { border: 0; height: 6px; margin: 10px auto; width: 75%; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .sub { color: var(--muted); font-style: italic; margin: 0; }
-
   .panel {
-    background: var(--card); border: 1px solid var(--line); border-radius: 3px;
-    padding: 22px; margin-bottom: 24px; position: relative;
+    background: var(--card); border: 1px solid var(--line); border-radius: 3px; padding: 22px; margin-bottom: 24px;
     box-shadow: 0 0 0 4px var(--card), 0 0 0 5px var(--line), 0 6px 14px rgba(70,45,10,.18);
   }
-  .panel h2 {
-    margin: 0 0 16px; font-size: 15px; font-weight: normal; text-transform: uppercase;
-    letter-spacing: .18em; color: var(--accent); text-align: center;
-  }
+  .panel h2 { margin: 0 0 16px; font-size: 15px; font-weight: normal; text-transform: uppercase; letter-spacing: .18em; color: var(--accent); text-align: center; }
   .panel h2::before, .panel h2::after { content: " \2756 "; color: var(--gold); }
-
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
-  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  .grid3 { grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 600px) { .grid, .grid3 { grid-template-columns: 1fr; } }
   label { display: block; font-size: 13px; color: var(--muted); font-style: italic; margin-bottom: 4px; }
-  select {
+  select, input[type=text], input[type=search], textarea {
     width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 3px;
     background: #fffaf0; color: var(--ink); font-family: inherit; font-size: 15px;
   }
-
+  textarea { resize: vertical; min-height: 60px; }
   .drop {
-    display: block; border: 2px dashed var(--line); border-radius: 4px; padding: 26px 12px;
-    text-align: center; cursor: pointer; background: #fffaf0; color: var(--muted);
-    transition: background .15s, border-color .15s;
+    display: block; border: 2px dashed var(--line); border-radius: 4px; padding: 24px 12px; margin-top: 14px;
+    text-align: center; cursor: pointer; background: #fffaf0; color: var(--muted); transition: background .15s, border-color .15s;
   }
   .drop:hover, .drop.over { background: #fff3d6; border-color: var(--accent); }
   .drop strong { color: var(--ink); display: block; font-size: 16px; }
   .drop input { display: none; }
   #picked { margin-top: 6px; color: var(--accent); font-style: italic; }
-
   button {
-    border: 1px solid var(--accent-2); border-radius: 3px; padding: 11px 24px;
-    font-family: inherit; font-size: 15px; letter-spacing: .1em; text-transform: uppercase;
-    cursor: pointer; background: linear-gradient(var(--accent), var(--accent-2)); color: #fbf1d8;
-    transition: transform .1s, filter .15s;
+    border: 1px solid var(--accent-2); border-radius: 3px; padding: 10px 22px; font-family: inherit; font-size: 14px;
+    letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
+    background: linear-gradient(var(--accent), var(--accent-2)); color: #fbf1d8;
   }
   button:hover { filter: brightness(1.15); }
-  button:active { transform: translateY(1px); }
+  button.ghost { background: transparent; color: var(--accent); border-color: var(--line); padding: 6px 12px; font-size: 12px; }
   .center { text-align: center; margin-top: 16px; }
   #status { margin: 12px 0 0; min-height: 22px; font-style: italic; color: var(--muted); text-align: center; }
-  #status.ok { color: var(--ok); }
-  #status.err { color: var(--accent); }
-
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-  .chips-label { font-size: 12px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 0 0 6px; }
-  .chip {
-    padding: 5px 13px; border: 1px solid var(--line); border-radius: 99px; background: #fffaf0;
-    color: var(--ink); font-size: 14px; letter-spacing: 0; text-transform: none; cursor: pointer;
-  }
-  .chip:hover { background: #fff3d6; filter: none; }
-  .chip.on { background: var(--accent); color: #fbf1d8; border-color: var(--accent-2); }
-  .chip .n { opacity: .65; margin-left: 5px; font-size: 12px; }
-
-  .records { display: grid; gap: 12px; }
+  #status.ok { color: var(--ok); } #status.err { color: var(--accent); }
+  .bar { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+  @media (max-width: 600px) { .bar { grid-template-columns: 1fr; } }
+  .tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  #count { color: var(--muted); font-style: italic; font-size: 14px; }
+  details.lvl1 { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 3px; background: #fffaf0; }
+  details.lvl2 { margin: 0 12px 10px; border-left: 3px solid var(--gold); background: var(--card); }
+  summary { cursor: pointer; list-style: none; padding: 10px 14px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "\25B8"; color: var(--accent); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  details.lvl2 > summary { font-size: 15px; padding: 8px 12px; color: var(--muted); }
+  .count { margin-left: auto; font-size: 12px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 99px; padding: 0 9px; color: var(--ink); }
   .record {
-    background: #fffaf0; border: 1px solid var(--line); border-left: 5px solid var(--accent);
-    border-radius: 3px; padding: 12px 14px; display: flex; gap: 12px;
-    justify-content: space-between; align-items: center; flex-wrap: wrap;
+    margin: 0 12px 10px; padding: 11px 13px; background: #fffaf0; border: 1px solid var(--line);
+    border-left: 5px solid var(--accent); border-radius: 3px;
   }
   .record .name { font-size: 17px; word-break: break-word; }
-  .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
-  .tag {
-    display: inline-block; padding: 0 9px; border: 1px solid var(--line); border-radius: 99px;
-    font-size: 12px; background: var(--paper); color: var(--ink); margin-right: 6px;
-  }
-  .actions a { color: var(--accent); font-weight: bold; margin-right: 14px; }
-  .actions button.del {
-    background: transparent; color: var(--accent); border: 1px solid var(--line);
-    padding: 4px 12px; font-size: 12px;
-  }
+  .record .file { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .record .notes { font-size: 14px; color: var(--muted); margin: 6px 0 0; white-space: pre-wrap; }
+  .meta { font-size: 13px; color: var(--muted); margin: 6px 0; }
+  .tag { display: inline-block; padding: 0 9px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; background: var(--paper); color: var(--ink); margin-right: 6px; }
+  .actions { margin-top: 8px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .actions a { color: var(--accent); font-weight: bold; font-size: 14px; }
   .empty { text-align: center; color: var(--muted); font-style: italic; padding: 26px 0; }
+  dialog { border: 2px solid var(--line); border-radius: 4px; background: var(--card); color: var(--ink); max-width: 520px; width: 92%; font-family: inherit; }
+  dialog::backdrop { background: rgba(40,25,5,.55); }
   footer { text-align: center; color: var(--muted); font-size: 13px; font-style: italic; margin-top: 10px; }
 </style>
 </head>
@@ -117,19 +98,25 @@
     <div class="orn">&#10086; &#10086; &#10086;</div>
     <h1>The History Archive</h1>
     <hr class="rule">
-    <p class="sub">Preserve a document (3MB max) and file it by era and region.</p>
+    <p class="sub">A catalogue of documents and artifacts, indexed by type, region, and era.</p>
   </header>
 
   <section class="panel">
-    <h2>File a new record</h2>
+    <h2>Catalogue new records</h2>
+    <div class="grid">
+      <div><label for="title">Title (optional, one file only)</label><input type="text" id="title" placeholder="e.g. Letter from Boston, 1775"></div>
+      <div><label for="kind">Type</label><select id="kind"></select></div>
+    </div>
     <div class="grid">
       <div><label for="era">Era</label><select id="era"></select></div>
       <div><label for="region">Region</label><select id="region"></select></div>
     </div>
+    <label for="notes">Notes (optional)</label>
+    <textarea id="notes" placeholder="Source, description, or anything worth remembering"></textarea>
     <label class="drop" id="drop">
-      <strong>Choose a document</strong>
-      or drag and drop it here
-      <input type="file" id="file">
+      <strong>Choose files</strong>
+      or drag and drop one or several here (3MB each)
+      <input type="file" id="file" multiple>
       <div id="picked"></div>
     </label>
     <div class="center"><button onclick="upload()">Add to archive</button></div>
@@ -137,106 +124,179 @@
   </section>
 
   <section class="panel">
-    <h2>Browse the archive</h2>
-    <p class="chips-label">Era</p>
-    <div class="chips" id="eraChips"></div>
-    <p class="chips-label">Region</p>
-    <div class="chips" id="regionChips"></div>
-    <div class="records" id="list"></div>
+    <h2>Browse the index</h2>
+    <div class="bar">
+      <div><label for="q">Search</label><input type="search" id="q" placeholder="Title, notes, era, region..." oninput="render()"></div>
+      <div><label for="g1">Organize by</label><select id="g1" onchange="render()"></select></div>
+      <div><label for="g2">Then by</label><select id="g2" onchange="render()"></select></div>
+    </div>
+    <div class="tools">
+      <span id="count"></span>
+      <span><button class="ghost" onclick="toggleAll(true)">Expand all</button> <button class="ghost" onclick="toggleAll(false)">Collapse all</button></span>
+    </div>
+    <div id="tree"></div>
   </section>
 
   <footer>&#10086; Records are kept in a MySQL database &#10086;</footer>
 </div>
 
+<dialog id="dlg">
+  <div style="padding:20px">
+    <h2 style="margin:0 0 14px;font-weight:normal;color:var(--accent)">Edit record</h2>
+    <input type="hidden" id="eId">
+    <label for="eTitle">Title</label><input type="text" id="eTitle" style="margin-bottom:12px">
+    <div class="grid3 grid">
+      <div><label for="eKind">Type</label><select id="eKind"></select></div>
+      <div><label for="eEra">Era</label><select id="eEra"></select></div>
+      <div><label for="eRegion">Region</label><select id="eRegion"></select></div>
+    </div>
+    <label for="eNotes">Notes</label><textarea id="eNotes"></textarea>
+    <div class="center"><button onclick="saveEdit()">Save</button> <button class="ghost" onclick="dlg.close()">Cancel</button></div>
+  </div>
+</dialog>
+
 <script>
+const KINDS = ['Document', 'Artifact', 'Map', 'Photograph', 'Letter', 'Book', 'Newspaper', 'Record', 'Other'];
 const ERAS = ['Ancient', 'Medieval', 'Age of Exploration', 'Colonial', 'Revolutionary', 'Civil War', 'Industrial', 'World Wars', 'Modern', 'Other'];
 const REGIONS = ['North America', 'South America', 'Europe', 'Asia', 'Africa', 'Middle East', 'Oceania', 'Other'];
-let rows = [], fEra = '', fRegion = '';
+const LISTS = { kind: KINDS, era: ERAS, region: REGIONS };
+const LABELS = { kind: 'Type', region: 'Region', era: 'Era' };
+const $ = id => document.getElementById(id);
+let rows = [];
+const seen = new Set(), openSet = new Set();
 
-function fill(id, items) {
-  document.getElementById(id).innerHTML = items.map(i => `<option>${i}</option>`).join('');
-}
-fill('era', ERAS); fill('region', REGIONS);
+function fill(id, list) { $(id).innerHTML = list.map(i => `<option>${i}</option>`).join(''); }
+fill('kind', KINDS); fill('era', ERAS); fill('region', REGIONS);
+fill('eKind', KINDS); fill('eEra', ERAS); fill('eRegion', REGIONS);
+$('g1').innerHTML = $('g2').innerHTML = Object.entries(LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('g1').value = 'kind'; $('g2').value = 'region';
 
-const statusEl = document.getElementById('status');
-function setStatus(msg, kind) { statusEl.textContent = msg; statusEl.className = kind || ''; }
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function fmtSize(n) {
-  if (n < 1024) return n + ' B';
-  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
-  return (n/1024/1024).toFixed(2) + ' MB';
-}
+function restore() { try { ['kind', 'era', 'region'].forEach(k => { const v = localStorage.getItem('ha_' + k); if (v) $(k).value = v; }); } catch (e) {} }
+function remember() { try { ['kind', 'era', 'region'].forEach(k => localStorage.setItem('ha_' + k, $(k).value)); } catch (e) {} }
+restore();
 
-const fileInput = document.getElementById('file');
-const drop = document.getElementById('drop');
+const statusEl = $('status');
+function setStatus(m, k) { statusEl.textContent = m; statusEl.className = k || ''; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function fmtSize(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB'; }
+
+const fileInput = $('file'), drop = $('drop');
 fileInput.addEventListener('change', () => {
-  const f = fileInput.files[0];
-  document.getElementById('picked').textContent = f ? f.name : '';
+  const fs = [...fileInput.files];
+  $('picked').textContent = fs.length > 1 ? fs.length + ' files selected' : (fs[0] ? fs[0].name : '');
 });
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => {
-  if (e.dataTransfer.files.length) {
-    fileInput.files = e.dataTransfer.files;
-    fileInput.dispatchEvent(new Event('change'));
-  }
-});
+drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); } });
 
-function chips(elId, items, key, current, setter) {
-  const el = document.getElementById(elId);
-  const all = `<button class="chip ${current === '' ? 'on' : ''}" data-v="">All<span class="n">${rows.length}</span></button>`;
-  el.innerHTML = all + items.map(i => {
-    const n = rows.filter(r => r[key] === i).length;
-    return `<button class="chip ${current === i ? 'on' : ''}" data-v="${i}">${i}<span class="n">${n}</span></button>`;
-  }).join('');
-  el.querySelectorAll('.chip').forEach(b => b.onclick = () => { setter(b.dataset.v); render(); });
+function groupBy(items, key) {
+  const m = new Map();
+  items.forEach(i => { const v = i[key] || 'Other'; if (!m.has(v)) m.set(v, []); m.get(v).push(i); });
+  const order = LISTS[key];
+  return [...m.entries()].sort((a, b) => {
+    const ia = order.indexOf(a[0]), ib = order.indexOf(b[0]);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a[0].localeCompare(b[0]);
+  });
 }
+function card(f) {
+  const shown = f.title || f.name;
+  return `<div class="record">
+    <div class="name">${esc(shown)}</div>
+    ${f.title ? `<div class="file">${esc(f.name)}</div>` : ''}
+    <div class="meta"><span class="tag">${esc(f.kind)}</span><span class="tag">${esc(f.era)}</span><span class="tag">${esc(f.region)}</span>${fmtSize(f.size)}</div>
+    ${f.notes ? `<p class="notes">${esc(f.notes)}</p>` : ''}
+    <div class="actions"><a href="/api/files?id=${f.id}">Download</a>
+      <button class="ghost" onclick="edit(${f.id})">Edit</button>
+      <button class="ghost" onclick="del(${f.id})">Delete</button></div>
+  </div>`;
+}
+function node(key, label, n, cls, body, q, top) {
+  if (!seen.has(key)) { seen.add(key); if (top) openSet.add(key); }
+  const open = q || openSet.has(key);
+  return `<details class="${cls}" data-k="${esc(key)}" ${open ? 'open' : ''}><summary>${esc(label)}<span class="count">${n}</span></summary>${body}</details>`;
+}
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const k1 = $('g1').value;
+  let k2 = $('g2').value;
+  if (k1 === k2) { k2 = Object.keys(LABELS).find(k => k !== k1); $('g2').value = k2; }
+  const items = rows.filter(f => !q || [f.title, f.name, f.notes, f.kind, f.era, f.region].join(' ').toLowerCase().includes(q));
+  $('count').textContent = items.length + ' of ' + rows.length + ' records';
+  if (!items.length) { $('tree').innerHTML = '<div class="empty">No records found.</div>'; return; }
+  $('tree').innerHTML = groupBy(items, k1).map(([v1, l1]) => {
+    const key1 = k1 + ':' + v1;
+    const inner = groupBy(l1, k2).map(([v2, l2]) =>
+      node(key1 + '|' + k2 + ':' + v2, v2, l2.length, 'lvl2', l2.map(card).join(''), q, false)).join('');
+    return node(key1, v1, l1.length, 'lvl1', inner, q, true);
+  }).join('');
+}
+$('tree').addEventListener('toggle', e => {
+  const d = e.target;
+  if (d.dataset && d.dataset.k) { d.open ? openSet.add(d.dataset.k) : openSet.delete(d.dataset.k); }
+}, true);
+function toggleAll(open) { document.querySelectorAll('#tree details').forEach(d => d.open = open); }
 
 async function load() {
   const r = await fetch('/api/files');
   const j = await r.json();
   if (!r.ok) { setStatus(j.error, 'err'); return; }
-  rows = j;
-  render();
+  rows = j; render();
 }
-function render() {
-  chips('eraChips', ERAS, 'era', fEra, v => fEra = v);
-  chips('regionChips', REGIONS, 'region', fRegion, v => fRegion = v);
-  const shown = rows.filter(f => (!fEra || f.era === fEra) && (!fRegion || f.region === fRegion));
-  const list = document.getElementById('list');
-  if (!shown.length) { list.innerHTML = '<div class="empty">No records found in this section of the archive.</div>'; return; }
-  list.innerHTML = shown.map(f =>
-    `<div class="record">
-       <div><div class="name">${esc(f.name)}</div>
-         <div class="meta"><span class="tag">${esc(f.era)}</span><span class="tag">${esc(f.region)}</span>${fmtSize(f.size)}</div></div>
-       <div class="actions"><a href="/api/files?id=${f.id}">Download</a><button class="del" onclick="del(${f.id})">Delete</button></div>
-     </div>`
-  ).join('');
+function readB64(file) {
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => res(rd.result.split(',')[1]);
+    rd.onerror = () => rej(new Error('Could not read ' + file.name));
+    rd.readAsDataURL(file);
+  });
 }
-function upload() {
-  const file = fileInput.files[0];
-  if (!file) { setStatus('Pick a document first.', 'err'); return; }
-  if (file.size > 3*1024*1024) { setStatus('File too large (3MB max).', 'err'); return; }
-  setStatus('Filing...');
-  const era = document.getElementById('era').value;
-  const region = document.getElementById('region').value;
-  const reader = new FileReader();
-  reader.onload = async () => {
-    const data = reader.result.split(',')[1];
-    const r = await fetch('/api/files', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({name: file.name, type: file.type, data, era, region})
-    });
-    const j = await r.json();
-    if (r.ok) { setStatus('Added to the archive.', 'ok'); fileInput.value = ''; document.getElementById('picked').textContent = ''; }
-    else setStatus('Error: ' + j.error, 'err');
-    load();
-  };
-  reader.readAsDataURL(file);
+async function upload() {
+  const files = [...fileInput.files];
+  if (!files.length) { setStatus('Pick at least one file first.', 'err'); return; }
+  const big = files.find(f => f.size > 3 * 1024 * 1024);
+  if (big) { setStatus(big.name + ' is too large (3MB max).', 'err'); return; }
+  remember();
+  let done = 0;
+  try {
+    for (const file of files) {
+      setStatus('Filing ' + (done + 1) + ' of ' + files.length + '...');
+      const data = await readB64(file);
+      const r = await fetch('/api/files', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: file.name, type: file.type, data,
+          title: files.length === 1 ? $('title').value : '',
+          kind: $('kind').value, era: $('era').value, region: $('region').value, notes: $('notes').value
+        })
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Upload failed');
+      done++;
+    }
+    setStatus('Added ' + done + (done === 1 ? ' record' : ' records') + ' to the archive.', 'ok');
+    fileInput.value = ''; $('picked').textContent = ''; $('title').value = ''; $('notes').value = '';
+  } catch (e) { setStatus('Error: ' + e.message, 'err'); }
+  load();
+}
+const dlg = $('dlg');
+function edit(id) {
+  const f = rows.find(r => r.id === id); if (!f) return;
+  $('eId').value = id; $('eTitle').value = f.title || ''; $('eNotes').value = f.notes || '';
+  $('eKind').value = f.kind; $('eEra').value = f.era; $('eRegion').value = f.region;
+  dlg.showModal();
+}
+async function saveEdit() {
+  const r = await fetch('/api/files?id=' + $('eId').value, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: $('eTitle').value, kind: $('eKind').value, era: $('eEra').value, region: $('eRegion').value, notes: $('eNotes').value })
+  });
+  dlg.close();
+  if (!r.ok) { const j = await r.json(); setStatus('Error: ' + j.error, 'err'); }
+  load();
 }
 async function del(id) {
-  await fetch('/api/files?id=' + id, {method: 'DELETE'});
+  if (!confirm('Delete this record?')) return;
+  await fetch('/api/files?id=' + id, { method: 'DELETE' });
   load();
 }
 load();
