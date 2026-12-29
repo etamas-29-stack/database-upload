@@ -3,50 +3,234 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>database upload - store files in a MySQL database</title>
-<meta name="description" content="Database upload is a simple website for uploading, downloading, and deleting files stored in a MySQL database.">
+<title>The History Archive - upload and store historical files</title>
+<meta name="description" content="The History Archive is a simple website for uploading, browsing, and downloading historical files sorted by era and region, stored in a MySQL database.">
 <meta name="robots" content="index, follow">
-<meta property="og:title" content="database upload">
-<meta property="og:description" content="Upload, download, and delete files stored in a MySQL database.">
+<meta property="og:title" content="The History Archive">
+<meta property="og:description" content="Upload and browse historical files by era and region.">
+<style>
+  :root {
+    --paper: #f3e8cf; --paper-2: #e8d8b0; --card: #faf2dc; --ink: #2a1c0d;
+    --muted: #6e5c3f; --line: #bba67c; --accent: #7a2e1d; --accent-2: #5a2014;
+    --gold: #a47a1e; --ok: #2f5d2a;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper-2); }
+  body {
+    margin: 0; padding: 36px 16px 60px; color: var(--ink);
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif; line-height: 1.6;
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse at center, rgba(243,232,207,0) 40%, rgba(120,84,30,.28) 100%),
+      repeating-linear-gradient(0deg, rgba(120,84,30,.035) 0 2px, rgba(0,0,0,0) 2px 5px),
+      var(--paper);
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 30px; }
+  .orn { color: var(--gold); letter-spacing: .6em; font-size: 18px; }
+  h1 {
+    margin: 6px 0; font-size: clamp(30px, 7vw, 46px); font-weight: normal;
+    letter-spacing: .08em; text-transform: uppercase;
+  }
+  h1::first-letter { color: var(--accent); font-size: 1.25em; }
+  .rule { border: 0; height: 6px; margin: 10px auto; width: 75%;
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .sub { color: var(--muted); font-style: italic; margin: 0; }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 3px;
+    padding: 22px; margin-bottom: 24px; position: relative;
+    box-shadow: 0 0 0 4px var(--card), 0 0 0 5px var(--line), 0 6px 14px rgba(70,45,10,.18);
+  }
+  .panel h2 {
+    margin: 0 0 16px; font-size: 15px; font-weight: normal; text-transform: uppercase;
+    letter-spacing: .18em; color: var(--accent); text-align: center;
+  }
+  .panel h2::before, .panel h2::after { content: " \2756 "; color: var(--gold); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 13px; color: var(--muted); font-style: italic; margin-bottom: 4px; }
+  select {
+    width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 3px;
+    background: #fffaf0; color: var(--ink); font-family: inherit; font-size: 15px;
+  }
+
+  .drop {
+    display: block; border: 2px dashed var(--line); border-radius: 4px; padding: 26px 12px;
+    text-align: center; cursor: pointer; background: #fffaf0; color: var(--muted);
+    transition: background .15s, border-color .15s;
+  }
+  .drop:hover, .drop.over { background: #fff3d6; border-color: var(--accent); }
+  .drop strong { color: var(--ink); display: block; font-size: 16px; }
+  .drop input { display: none; }
+  #picked { margin-top: 6px; color: var(--accent); font-style: italic; }
+
+  button {
+    border: 1px solid var(--accent-2); border-radius: 3px; padding: 11px 24px;
+    font-family: inherit; font-size: 15px; letter-spacing: .1em; text-transform: uppercase;
+    cursor: pointer; background: linear-gradient(var(--accent), var(--accent-2)); color: #fbf1d8;
+    transition: transform .1s, filter .15s;
+  }
+  button:hover { filter: brightness(1.15); }
+  button:active { transform: translateY(1px); }
+  .center { text-align: center; margin-top: 16px; }
+  #status { margin: 12px 0 0; min-height: 22px; font-style: italic; color: var(--muted); text-align: center; }
+  #status.ok { color: var(--ok); }
+  #status.err { color: var(--accent); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chips-label { font-size: 12px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 0 0 6px; }
+  .chip {
+    padding: 5px 13px; border: 1px solid var(--line); border-radius: 99px; background: #fffaf0;
+    color: var(--ink); font-size: 14px; letter-spacing: 0; text-transform: none; cursor: pointer;
+  }
+  .chip:hover { background: #fff3d6; filter: none; }
+  .chip.on { background: var(--accent); color: #fbf1d8; border-color: var(--accent-2); }
+  .chip .n { opacity: .65; margin-left: 5px; font-size: 12px; }
+
+  .records { display: grid; gap: 12px; }
+  .record {
+    background: #fffaf0; border: 1px solid var(--line); border-left: 5px solid var(--accent);
+    border-radius: 3px; padding: 12px 14px; display: flex; gap: 12px;
+    justify-content: space-between; align-items: center; flex-wrap: wrap;
+  }
+  .record .name { font-size: 17px; word-break: break-word; }
+  .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .tag {
+    display: inline-block; padding: 0 9px; border: 1px solid var(--line); border-radius: 99px;
+    font-size: 12px; background: var(--paper); color: var(--ink); margin-right: 6px;
+  }
+  .actions a { color: var(--accent); font-weight: bold; margin-right: 14px; }
+  .actions button.del {
+    background: transparent; color: var(--accent); border: 1px solid var(--line);
+    padding: 4px 12px; font-size: 12px;
+  }
+  .empty { text-align: center; color: var(--muted); font-style: italic; padding: 26px 0; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; font-style: italic; margin-top: 10px; }
+</style>
 </head>
 <body>
-<h1>database upload</h1>
-<p>Pick a file (3MB max). It gets stored in a MySQL database.</p>
-<input type="file" id="file">
-<button onclick="upload()">Upload</button>
-<p id="status"></p>
-<h2>Files</h2>
-<table border="1" cellpadding="4">
-<thead><tr><th>ID</th><th>Name</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
-<tbody id="list"></tbody>
-</table>
+<div class="wrap">
+  <header>
+    <div class="orn">&#10086; &#10086; &#10086;</div>
+    <h1>The History Archive</h1>
+    <hr class="rule">
+    <p class="sub">Preserve a document (3MB max) and file it by era and region.</p>
+  </header>
+
+  <section class="panel">
+    <h2>File a new record</h2>
+    <div class="grid">
+      <div><label for="era">Era</label><select id="era"></select></div>
+      <div><label for="region">Region</label><select id="region"></select></div>
+    </div>
+    <label class="drop" id="drop">
+      <strong>Choose a document</strong>
+      or drag and drop it here
+      <input type="file" id="file">
+      <div id="picked"></div>
+    </label>
+    <div class="center"><button onclick="upload()">Add to archive</button></div>
+    <p id="status"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Browse the archive</h2>
+    <p class="chips-label">Era</p>
+    <div class="chips" id="eraChips"></div>
+    <p class="chips-label">Region</p>
+    <div class="chips" id="regionChips"></div>
+    <div class="records" id="list"></div>
+  </section>
+
+  <footer>&#10086; Records are kept in a MySQL database &#10086;</footer>
+</div>
+
 <script>
-const status = document.getElementById('status');
+const ERAS = ['Ancient', 'Medieval', 'Age of Exploration', 'Colonial', 'Revolutionary', 'Civil War', 'Industrial', 'World Wars', 'Modern', 'Other'];
+const REGIONS = ['North America', 'South America', 'Europe', 'Asia', 'Africa', 'Middle East', 'Oceania', 'Other'];
+let rows = [], fEra = '', fRegion = '';
+
+function fill(id, items) {
+  document.getElementById(id).innerHTML = items.map(i => `<option>${i}</option>`).join('');
+}
+fill('era', ERAS); fill('region', REGIONS);
+
+const statusEl = document.getElementById('status');
+function setStatus(msg, kind) { statusEl.textContent = msg; statusEl.className = kind || ''; }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  return (n/1024/1024).toFixed(2) + ' MB';
+}
+
+const fileInput = document.getElementById('file');
+const drop = document.getElementById('drop');
+fileInput.addEventListener('change', () => {
+  const f = fileInput.files[0];
+  document.getElementById('picked').textContent = f ? f.name : '';
+});
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => {
+  if (e.dataTransfer.files.length) {
+    fileInput.files = e.dataTransfer.files;
+    fileInput.dispatchEvent(new Event('change'));
+  }
+});
+
+function chips(elId, items, key, current, setter) {
+  const el = document.getElementById(elId);
+  const all = `<button class="chip ${current === '' ? 'on' : ''}" data-v="">All<span class="n">${rows.length}</span></button>`;
+  el.innerHTML = all + items.map(i => {
+    const n = rows.filter(r => r[key] === i).length;
+    return `<button class="chip ${current === i ? 'on' : ''}" data-v="${i}">${i}<span class="n">${n}</span></button>`;
+  }).join('');
+  el.querySelectorAll('.chip').forEach(b => b.onclick = () => { setter(b.dataset.v); render(); });
+}
+
 async function load() {
   const r = await fetch('/api/files');
-  const rows = await r.json();
-  if (!r.ok) { status.textContent = rows.error; return; }
-  document.getElementById('list').innerHTML = rows.map(f =>
-    `<tr><td>${f.id}</td><td>${esc(f.name)}</td><td>${f.size} B</td><td>${esc(f.created_at)}</td>
-     <td><a href="/api/files?id=${f.id}">download</a> <button onclick="del(${f.id})">delete</button></td></tr>`
+  const j = await r.json();
+  if (!r.ok) { setStatus(j.error, 'err'); return; }
+  rows = j;
+  render();
+}
+function render() {
+  chips('eraChips', ERAS, 'era', fEra, v => fEra = v);
+  chips('regionChips', REGIONS, 'region', fRegion, v => fRegion = v);
+  const shown = rows.filter(f => (!fEra || f.era === fEra) && (!fRegion || f.region === fRegion));
+  const list = document.getElementById('list');
+  if (!shown.length) { list.innerHTML = '<div class="empty">No records found in this section of the archive.</div>'; return; }
+  list.innerHTML = shown.map(f =>
+    `<div class="record">
+       <div><div class="name">${esc(f.name)}</div>
+         <div class="meta"><span class="tag">${esc(f.era)}</span><span class="tag">${esc(f.region)}</span>${fmtSize(f.size)}</div></div>
+       <div class="actions"><a href="/api/files?id=${f.id}">Download</a><button class="del" onclick="del(${f.id})">Delete</button></div>
+     </div>`
   ).join('');
 }
 function upload() {
-  const file = document.getElementById('file').files[0];
-  if (!file) { status.textContent = 'Pick a file first'; return; }
-  if (file.size > 3*1024*1024) { status.textContent = 'File too large (3MB max)'; return; }
-  status.textContent = 'Uploading...';
+  const file = fileInput.files[0];
+  if (!file) { setStatus('Pick a document first.', 'err'); return; }
+  if (file.size > 3*1024*1024) { setStatus('File too large (3MB max).', 'err'); return; }
+  setStatus('Filing...');
+  const era = document.getElementById('era').value;
+  const region = document.getElementById('region').value;
   const reader = new FileReader();
   reader.onload = async () => {
     const data = reader.result.split(',')[1];
     const r = await fetch('/api/files', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({name: file.name, type: file.type, data})
+      body: JSON.stringify({name: file.name, type: file.type, data, era, region})
     });
     const j = await r.json();
-    status.textContent = r.ok ? 'Uploaded!' : 'Error: ' + j.error;
+    if (r.ok) { setStatus('Added to the archive.', 'ok'); fileInput.value = ''; document.getElementById('picked').textContent = ''; }
+    else setStatus('Error: ' + j.error, 'err');
     load();
   };
   reader.readAsDataURL(file);
