@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add records - The History Archive</title>
+<meta name="description" content="Upload historical documents and artifacts and file them by type, era, and region.">
+<meta name="robots" content="index, follow">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head rv"><h1>Add Records</h1><hr class="rule"><p class="sub">Upload one file or many. Your last choices are remembered.</p></header>
+  <section class="panel rv">
+    <div class="grid">
+      <div><label for="title">Title (optional, one file only)</label><input type="text" id="title" placeholder="e.g. Letter from Boston, 1775"></div>
+      <div><label for="kind">Type</label><select id="kind"></select></div>
+    </div>
+    <div class="grid">
+      <div><label for="era">Era</label><select id="era"></select></div>
+      <div><label for="region">Region</label><select id="region"></select></div>
+    </div>
+    <label for="notes">Notes (optional)</label>
+    <textarea id="notes" placeholder="Source, description, or anything worth remembering"></textarea>
+    <label class="drop" id="drop">
+      <strong>Choose files</strong>
+      or drag and drop one or several here (3MB each)
+      <input type="file" id="file" multiple>
+      <div id="picked"></div>
+    </label>
+    <div class="center"><button onclick="upload()">Add to archive</button></div>
+    <p id="status"></p>
+    <p class="center" style="margin-top:0"><a href="/archive" style="color:var(--accent)">View the archive</a></p>
+  </section>
+</main>
+<script src="/site.js"></script>
+<script>
+fill('kind',KINDS);fill('era',ERAS);fill('region',REGIONS);
+const KEYS=['kind','era','region'];
+try{KEYS.forEach(k=>{const v=localStorage.getItem('ha_'+k);if(v)$(k).value=v})}catch(e){}
+const fileInput=$('file'),drop=$('drop'),statusEl=$('status');
+const setStatus=(m,k)=>{statusEl.textContent=m;statusEl.className=k||''};
+fileInput.addEventListener('change',()=>{const fs=[...fileInput.files];$('picked').textContent=fs.length>1?fs.length+' files selected':(fs[0]?fs[0].name:'')});
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files.length){fileInput.files=e.dataTransfer.files;fileInput.dispatchEvent(new Event('change'))}});
+const readB64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(new Error('Could not read '+f.name));r.readAsDataURL(f)});
+async function upload(){
+  const files=[...fileInput.files];
+  if(!files.length){setStatus('Pick at least one file first.','err');return}
+  const big=files.find(f=>f.size>3*1024*1024);
+  if(big){setStatus(big.name+' is too large (3MB max).','err');return}
+  try{KEYS.forEach(k=>localStorage.setItem('ha_'+k,$(k).value))}catch(e){}
+  let done=0;
+  try{
+    for(const file of files){
+      setStatus('Filing '+(done+1)+' of '+files.length+'...');
+      const data=await readB64(file);
+      const r=await fetch('/api/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        name:file.name,type:file.type,data,title:files.length===1?$('title').value:'',
+        kind:$('kind').value,era:$('era').value,region:$('region').value,notes:$('notes').value})});
+      const j=await r.json();
+      if(!r.ok)throw new Error(j.error||'Upload failed');
+      done++;
+    }
+    setStatus('Added '+done+(done===1?' record':' records')+' to the archive.','ok');
+    fileInput.value='';$('picked').textContent='';$('title').value='';$('notes').value='';
+  }catch(e){setStatus('Error: '+e.message,'err')}
+}
+</script>
+</body>
+</html>
