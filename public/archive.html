@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archive index - The History Archive</title>
+<meta name="description" content="Search and browse the full index of historical documents and artifacts, organized by type, region, and era.">
+<meta name="robots" content="index, follow">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head rv"><h1>The Archive</h1><hr class="rule"><p class="sub">Search, filter, and organize the index however you like.</p></header>
+  <section class="panel rv">
+    <div class="grid bar2">
+      <div><label for="q">Search</label><input type="search" id="q" placeholder="Title, notes, era, region..." oninput="render()"></div>
+      <div><label for="g1">Organize by</label><select id="g1" onchange="render()"></select></div>
+      <div><label for="g2">Then by</label><select id="g2" onchange="render()"></select></div>
+    </div>
+    <div class="tools">
+      <span><span id="count"></span> <span id="flt"></span></span>
+      <span><button class="ghost" onclick="toggleAll(true)">Expand all</button> <button class="ghost" onclick="toggleAll(false)">Collapse all</button></span>
+    </div>
+    <div id="tree"></div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div style="padding:20px">
+    <h2 style="margin:0 0 14px;font-weight:normal;color:var(--accent)">Edit record</h2>
+    <input type="hidden" id="eId">
+    <label for="eTitle">Title</label><input type="text" id="eTitle" style="margin-bottom:12px">
+    <div class="grid g3">
+      <div><label for="eKind">Type</label><select id="eKind"></select></div>
+      <div><label for="eEra">Era</label><select id="eEra"></select></div>
+      <div><label for="eRegion">Region</label><select id="eRegion"></select></div>
+    </div>
+    <label for="eNotes">Notes</label><textarea id="eNotes"></textarea>
+    <div class="center"><button onclick="saveEdit()">Save</button> <button class="ghost" onclick="dlg.close()">Cancel</button></div>
+  </div>
+</dialog>
+
+<script src="/site.js"></script>
+<script>
+const P=new URLSearchParams(location.search);
+const F={kind:P.get('kind')||'',era:P.get('era')||'',region:P.get('region')||''};
+const LISTS={kind:KINDS,era:ERAS,region:REGIONS},LABELS={kind:'Type',region:'Region',era:'Era'};
+let rows=[];const seen=new Set(),openSet=new Set(),dlg=$('dlg');
+fill('eKind',KINDS);fill('eEra',ERAS);fill('eRegion',REGIONS);
+$('g1').innerHTML=$('g2').innerHTML=Object.entries(LABELS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('g1').value='kind';$('g2').value='region';
+const act=Object.keys(F).filter(k=>F[k]);
+$('flt').innerHTML=act.length?'Showing '+act.map(k=>`<span class="tag">${LABELS[k]}: ${esc(F[k])}</span>`).join('')+'<a href="/archive">Clear</a>':'';
+
+function groupBy(items,key){
+  const m=new Map();
+  items.forEach(i=>{const v=i[key]||'Other';if(!m.has(v))m.set(v,[]);m.get(v).push(i)});
+  const o=LISTS[key];
+  return [...m.entries()].sort((a,b)=>{const x=o.indexOf(a[0]),y=o.indexOf(b[0]);return (x<0?99:x)-(y<0?99:y)||a[0].localeCompare(b[0])});
+}
+function card(f){
+  return `<div class="record"><div class="name">${esc(f.title||f.name)}</div>${f.title?`<div class="file">${esc(f.name)}</div>`:''}
+  <div class="meta"><span class="tag">${esc(f.kind)}</span><span class="tag">${esc(f.era)}</span><span class="tag">${esc(f.region)}</span>${fmtSize(f.size)}</div>
+  ${f.notes?`<p class="notes">${esc(f.notes)}</p>`:''}
+  <div class="actions"><a href="/api/files?id=${f.id}">Download</a><button class="ghost" onclick="edit(${f.id})">Edit</button><button class="ghost" onclick="del(${f.id})">Delete</button></div></div>`;
+}
+function node(key,label,n,cls,body,q,top){
+  if(!seen.has(key)){seen.add(key);if(top)openSet.add(key)}
+  return `<details class="${cls}" data-k="${esc(key)}" ${q||openSet.has(key)?'open':''}><summary>${esc(label)}<span class="count">${n}</span></summary>${body}</details>`;
+}
+function render(){
+  const q=$('q').value.trim().toLowerCase(),k1=$('g1').value;
+  let k2=$('g2').value;
+  if(k1===k2){k2=Object.keys(LABELS).find(k=>k!==k1);$('g2').value=k2}
+  const items=rows.filter(f=>act.every(k=>f[k]===F[k])&&(!q||[f.title,f.name,f.notes,f.kind,f.era,f.region].join(' ').toLowerCase().includes(q)));
+  $('count').textContent=items.length+' of '+rows.length+' records.';
+  if(!items.length){$('tree').innerHTML='<div class="empty">No records found.</div>';return}
+  $('tree').innerHTML=groupBy(items,k1).map(([v1,l1])=>{
+    const key1=k1+':'+v1;
+    const inner=groupBy(l1,k2).map(([v2,l2])=>node(key1+'|'+k2+':'+v2,v2,l2.length,'lvl2',l2.map(card).join(''),q,false)).join('');
+    return node(key1,v1,l1.length,'lvl1',inner,q,true);
+  }).join('');
+}
+$('tree').addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.k){d.open?openSet.add(d.dataset.k):openSet.delete(d.dataset.k)}},true);
+function toggleAll(o){document.querySelectorAll('#tree details').forEach(d=>d.open=o)}
+async function load(){
+  const r=await fetch('/api/files'),j=await r.json();
+  if(!r.ok){$('tree').innerHTML='<div class="empty">'+esc(j.error)+'</div>';return}
+  rows=j;render();
+}
+function edit(id){
+  const f=rows.find(r=>r.id===id);if(!f)return;
+  $('eId').value=id;$('eTitle').value=f.title||'';$('eNotes').value=f.notes||'';
+  $('eKind').value=f.kind;$('eEra').value=f.era;$('eRegion').value=f.region;dlg.showModal();
+}
+async function saveEdit(){
+  await fetch('/api/files?id='+$('eId').value,{method:'PUT',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({title:$('eTitle').value,kind:$('eKind').value,era:$('eEra').value,region:$('eRegion').value,notes:$('eNotes').value})});
+  dlg.close();load();
+}
+async function del(id){
+  if(!confirm('Delete this record?'))return;
+  await fetch('/api/files?id='+id,{method:'DELETE'});load();
+}
+load();
+</script>
+</body>
+</html>
